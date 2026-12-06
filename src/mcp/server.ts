@@ -10,13 +10,22 @@ import {
   ListPromptsRequestSchema,
   GetPromptRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
-import { generateApcaPalette, generatePalette, toApcaCSSTokens, toCSSTokens } from '../index.js'
+import {
+  combineApcaPalettes,
+  combinePalettes,
+  generateApcaPalette,
+  generatePalette,
+  toApcaCSSTokens,
+  toCSSTokens,
+} from '../index.js'
+import { buildCombinedCompat, validateCombinedPairings } from '../output/combined.js'
+import { buildApcaCombinedCompat, validateCombinedApcaPairings } from '../output/apca-combined.js'
 import { buildCompatMatrix } from '../output/tokens.js'
 import { buildApcaCompatMatrix } from '../output/apca-tokens.js'
 import { validatePairings, checkContrast } from '../output/validation.js'
 import { validateApcaPairings, checkApcaContrast } from '../output/apca-validation.js'
 import { createRequire } from 'node:module'
-import type { ContrastModel, Theme } from '../types.js'
+import type { ContrastModel, PaletteSeeds, Theme } from '../types.js'
 import { SessionGate } from './session-gate.js'
 
 // Single source of truth for the version: package.json. The server used to
@@ -47,6 +56,30 @@ function parseHexTheme(args: Record<string, unknown>): { hex: string; theme: The
   }
   return { hex, theme }
 }
+
+function parseSeedsTheme(args: Record<string, unknown>): { seeds: PaletteSeeds; theme: Theme } {
+  const palettes = args['palettes']
+  const theme = args['theme']
+  const isSeedMap =
+    typeof palettes === 'object' &&
+    palettes !== null &&
+    !Array.isArray(palettes) &&
+    Object.values(palettes).every((value) => typeof value === 'string')
+
+  if (!isSeedMap || (theme !== 'white' && theme !== 'black')) {
+    throw new Error(
+      'Invalid arguments: palettes must be an object of name → hex (e.g. { "primary": "#1f7a54", "accent": "#c2410c" }), theme must be "white" or "black"'
+    )
+  }
+  return { seeds: palettes as PaletteSeeds, theme }
+}
+
+const PALETTES_PROPERTY = {
+  type: 'object',
+  description:
+    'Two or more named seed colors: { "<name>": "<hex>" }, e.g. { "primary": "#1f7a54", "accent": "#c2410c" }. Names become the namespace of every shade reference ("accent.700"): letters, digits, "-" or "_", starting with a letter; "white", "black" and "theme" are reserved.',
+  additionalProperties: { type: 'string' },
+} as const
 
 const MODEL_PROPERTY = {
   type: 'string',
@@ -410,6 +443,83 @@ Examples (wcag2):
         required: ['foreground', 'background'],
       },
     },
+    {
+      name: 'generate_combined_palette',
+      description: `Generate TWO OR MORE palettes from named seed colors and measure how they work TOGETHER. Use this instead of generate_palette when the design has a second full color (a secondary/brand color with its own tints and shades), not just a single accent hex.
+
+Returns, per palette, the same compatibility data as generate_palette, plus for every shade AS TEXT:
+  • the backgrounds in its own palette and the theme (bodyText / largeText, or the APCA roles)
+  • the backgrounds from the OTHER palettes (the "cross" lists), written "<palette>.<shade>", e.g. "accent.100"
+
+The cross lists are MEASURED pair by pair. Do NOT infer them: "700 on 100" passing inside one palette does not guarantee "primary.700 on accent.100" passes — each palette sits just above the threshold by construction, and across two palettes the same step pair is often slightly below it. If a cross pairing is not listed, it is not valid.
+
+Also returns "sameStep": for each pair of palettes and each step, the contrast between the two swatches (e.g. primary.700 vs accent.700). Palettes are built to the same lightness targets, so this is normally close to 1:1 and distinguishableByLightness is false. That means:
+  • never use one as text on the other at the same or a nearby step;
+  • never rely on color alone to tell them apart (WCAG 1.4.1) — two states, series or categories that differ only by palette need a second cue: an icon, a label, a shape, a pattern;
+  • when they touch as adjacent UI components, separate them with a border or gap from a shade that contrasts with both (WCAG 1.4.11).
+This tool does NOT simulate color-vision deficiency: two hues that look different to you can be indistinguishable to someone else at equal lightness, which is one more reason to follow the rule above.
+
+Validate every cross pairing you plan to use with validate_combined_pairings before writing CSS.`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          palettes: PALETTES_PROPERTY,
+          theme: {
+            type: 'string',
+            enum: ['white', 'black'],
+            description: 'The background the palettes will be used on',
+          },
+          model: MODEL_PROPERTY,
+        },
+        required: ['palettes', 'theme'],
+      },
+    },
+    {
+      name: 'validate_combined_pairings',
+      description: `Validate pairings across palettes generated with generate_combined_palette BEFORE writing CSS. Pass the same palettes, theme and model.
+
+Every reference is "<palette>.<shade>" (e.g. "accent.700"). The background may also be the theme ("white" or "black"). Pairings inside a single palette are accepted too.
+
+Returns the measured value for each pairing (ratio for wcag2, signed Lc for apca), the same levels as validate_pairings, and a "proceed" field: if proceed is false you are BLOCKED and must fix every failing pair before writing any CSS.
+
+Examples (wcag2):
+  ✓ { foreground: "accent.800", background: "primary.100" } → aa-normal
+  ✗ { foreground: "accent.700", background: "primary.700" } → fail (same step, same lightness)
+  ✗ { foreground: "700", background: "white" }              → invalid (missing palette name)
+
+This tool does NOT unlock generate_css_tokens: that gate is per palette. Run validate_pairings for each palette's own pairings and generate its tokens with a distinct prefix (e.g. "primary", "accent").`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          palettes: PALETTES_PROPERTY,
+          theme: {
+            type: 'string',
+            enum: ['white', 'black'],
+            description: 'Background theme',
+          },
+          model: MODEL_PROPERTY,
+          pairings: {
+            type: 'array',
+            description: 'List of pairings to validate',
+            items: {
+              type: 'object',
+              properties: {
+                foreground: {
+                  type: 'string',
+                  description: 'Text color as "<palette>.<shade>", e.g. "accent.700"',
+                },
+                background: {
+                  type: 'string',
+                  description: 'Background as "<palette>.<shade>", or the theme: "white"/"black"',
+                },
+              },
+              required: ['foreground', 'background'],
+            },
+          },
+        },
+        required: ['palettes', 'theme', 'pairings'],
+      },
+    },
   ],
 }))
 
@@ -554,6 +664,59 @@ server.setRequestHandler(CallToolRequestSchema, (request) => {
         { type: 'text', text: tokens },
         { type: 'text', text: nextStep },
       ],
+    }
+  }
+
+  if (name === 'generate_combined_palette') {
+    const { seeds, theme } = parseSeedsTheme(args)
+    const model = parseModel(args['model'])
+
+    const payload =
+      model === 'apca'
+        ? (() => {
+            const result = combineApcaPalettes(seeds, theme)
+            return { theme, model, palettes: buildApcaCombinedCompat(result), sameStep: result.sameStep }
+          })()
+        : (() => {
+            const result = combinePalettes(seeds, theme)
+            return { theme, model, palettes: buildCombinedCompat(result), sameStep: result.sameStep }
+          })()
+
+    return {
+      content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+    }
+  }
+
+  if (name === 'validate_combined_pairings') {
+    const { seeds, theme } = parseSeedsTheme(args)
+    const model = parseModel(args['model'])
+    const pairings = args['pairings']
+
+    if (!Array.isArray(pairings)) {
+      throw new Error('Invalid arguments: pairings must be an array')
+    }
+
+    const normalized = pairings.map((p: Record<string, unknown>) => ({
+      foreground: String(p['foreground'] ?? ''),
+      background: String(p['background'] ?? ''),
+    }))
+
+    const report =
+      model === 'apca'
+        ? validateCombinedApcaPairings(combineApcaPalettes(seeds, theme), normalized)
+        : validateCombinedPairings(combinePalettes(seeds, theme), normalized)
+
+    const response = {
+      ...report,
+      model,
+      proceed: report.allPass,
+      instruction: report.allPass
+        ? '✓ All pairings validated. proceed: true — you may use these pairings in component CSS.'
+        : '✗ BLOCKED: proceed: false — fix every failing pairing and call validate_combined_pairings again. Do NOT output CSS until proceed is true.',
+    }
+
+    return {
+      content: [{ type: 'text', text: JSON.stringify(response, null, 2) }],
     }
   }
 

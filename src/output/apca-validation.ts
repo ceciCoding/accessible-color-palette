@@ -22,7 +22,7 @@ export interface ApcaValidationReport {
   pairings: ApcaPairingResult[]
 }
 
-const LEVEL_TEXT: Record<ApcaLevel, string> = {
+export const LEVEL_TEXT: Record<ApcaLevel, string> = {
   'preferred-text': '✓ preferred body text (Lc ≥ 90) — safe for any size',
   'body-text': '✓ body text (Lc 75–90) — safe for any size',
   'content-text': '◐ content text only (Lc 60–75) — headlines / large text, NOT body copy',

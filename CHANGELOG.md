@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Combined palettes** — `combinePalettes(seeds, theme)` and `combineApcaPalettes(seeds, theme)` take two or more named seed colors (`{ primary: '#1f7a54', accent: '#c2410c' }`) and return each palette as usual plus `cross`, the pairings **between** palettes, and `sameStep`, the contrast between two palettes at each step. Cross pairings are measured one by one, not inferred from each palette's own matrix: in-palette pairs sit just above the thresholds by construction, and the same step pair across two palettes is often slightly below them.
+- **`validateCombinedPairings` / `validateCombinedApcaPairings`** — validate pairings written as `<palette>.<shade>` (e.g. `accent.700` on `primary.100`, or on the theme) and return the measured ratio / Lc.
+- **`generate_combined_palette` and `validate_combined_pairings` MCP tools** — the same, for agents. The tool description spells out the consequence of `sameStep`: two palettes at the same step differ by hue only, so they need a second cue (WCAG 1.4.1) and a contrasting separator when adjacent (WCAG 1.4.11). `validate_combined_pairings` does not unlock `generate_css_tokens`; that gate stays per palette.
+
+---
+
 ## [2.3.0] — 2026-06-25
 
 ### Added

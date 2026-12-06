@@ -12,7 +12,25 @@ import {
   validateApcaPairings as _validateApcaPairings,
   checkApcaContrast as _checkApcaContrast,
 } from './output/apca-validation.js'
-import type { ApcaPaletteResult, PaletteResult, Theme } from './types.js'
+import {
+  buildCrossUsage,
+  buildSameStep,
+  parseSeeds,
+  validateCombinedPairings as _validateCombinedPairings,
+} from './output/combined.js'
+import {
+  buildApcaCrossUsage,
+  buildApcaSameStep,
+  validateCombinedApcaPairings as _validateCombinedApcaPairings,
+} from './output/apca-combined.js'
+import type {
+  ApcaCombinedPaletteResult,
+  ApcaPaletteResult,
+  CombinedPaletteResult,
+  PaletteResult,
+  PaletteSeeds,
+  Theme,
+} from './types.js'
 
 // ─── WCAG 2.2 AA ─────────────────────────────────────────────────────────────
 
@@ -48,6 +66,35 @@ export function toApcaCSSTokens(result: ApcaPaletteResult, prefix?: string): str
 export const validateApcaPairings = _validateApcaPairings
 export const checkApcaContrast = _checkApcaContrast
 
+// ─── Combined palettes ───────────────────────────────────────────────────────
+
+// Generates one palette per named seed and measures every pair ACROSS them.
+// Each palette is exactly what generatePalette returns for that seed; `cross`
+// adds the pairs between palettes and `sameStep` reports how far apart two
+// palettes are, in lightness, at each step.
+export function combinePalettes(seeds: PaletteSeeds, theme: Theme): CombinedPaletteResult {
+  const palettes = Object.fromEntries(
+    parseSeeds(seeds).map(([name, hex]) => [name, generatePalette(hex, theme)])
+  )
+  return { theme, palettes, cross: buildCrossUsage(palettes), sameStep: buildSameStep(palettes) }
+}
+
+export function combineApcaPalettes(seeds: PaletteSeeds, theme: Theme): ApcaCombinedPaletteResult {
+  const palettes = Object.fromEntries(
+    parseSeeds(seeds).map(([name, hex]) => [name, generateApcaPalette(hex, theme)])
+  )
+  return {
+    model: 'apca',
+    theme,
+    palettes,
+    cross: buildApcaCrossUsage(palettes),
+    sameStep: buildApcaSameStep(palettes),
+  }
+}
+
+export const validateCombinedPairings = _validateCombinedPairings
+export const validateCombinedApcaPairings = _validateCombinedApcaPairings
+
 export type {
   PaletteResult,
   Palette,
@@ -73,6 +120,17 @@ export type {
   ApcaShadeUsage,
   ApcaPaletteUsage,
   ApcaPaletteResult,
+  PaletteSeeds,
+  CrossPair,
+  CrossShadeUsage,
+  CrossUsage,
+  SameStepEntry,
+  CombinedPaletteResult,
+  ApcaCrossPair,
+  ApcaCrossShadeUsage,
+  ApcaCrossUsage,
+  ApcaSameStepEntry,
+  ApcaCombinedPaletteResult,
 } from './types.js'
 
 export type { PairingLevel, PairingResult, ValidationReport, ContrastCheckResult } from './output/validation.js'
@@ -82,3 +140,5 @@ export type {
   ApcaValidationReport,
   ApcaContrastCheckResult,
 } from './output/apca-validation.js'
+export type { CombinedPairingResult, CombinedValidationReport } from './output/combined.js'
+export type { ApcaCombinedPairingResult, ApcaCombinedValidationReport } from './output/apca-combined.js'

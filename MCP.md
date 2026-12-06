@@ -49,6 +49,8 @@ enforces the critical part of that sequence server-side regardless of what the m
 | `validate_pairings` | Validates a list of foreground/background shade pairs — returns `proceed: false` if any pair fails |
 | `generate_css_tokens` | Returns a CSS `:root {}` block with inline WCAG comments per shade. **Requires `validate_pairings` to have passed for the same hex+theme earlier in the session** — it throws otherwise (server-side gate, not just a convention) |
 | `check_contrast` | Standalone contrast check between any two hex colors, independent of any generated palette. Use it for accent colors (a status/brand hex that is NOT one of the foundation shades) — `validate_pairings` only knows shade keys and white/black, so it can't check an arbitrary hex |
+| `generate_combined_palette` | Generates two or more palettes from named seeds (`{ "primary": "#1f7a54", "accent": "#c2410c" }`) and measures every pairing **across** them. Each shade lists its usual backgrounds plus the shades of the other palettes it can sit on, written `accent.100`. Also returns `sameStep`: the contrast between two palettes at each step, which is normally ~1:1 — they differ by hue only, so never rely on color alone to tell them apart |
+| `validate_combined_pairings` | Validates pairings written as `<palette>.<shade>` (background may also be `white`/`black`) across combined palettes — returns the measured value and `proceed: false` if any pair fails. Does not unlock `generate_css_tokens`; that gate stays per palette |
 
 Every tool takes an optional `model` argument: `"wcag2"` (default) or `"apca"`.
 

@@ -113,3 +113,82 @@ export interface ApcaPaletteResult {
   theme: Theme
   sourceColor: HexColor
 }
+
+// ─── Combined palettes ───────────────────────────────────────────────────────
+
+// Named seed colors, e.g. { primary: '#1f7a54', accent: '#c2410c' }.
+// Names become the namespace of every shade reference: "accent.700".
+export type PaletteSeeds = Record<string, string>
+
+export interface CrossPair {
+  palette: string
+  key: ShadeKey
+  hex: HexColor
+  ratio: number
+}
+
+// cross[name][shade] describes that shade AS TEXT on the shades of the OTHER
+// palettes only. Pairs inside one palette stay in that palette's own `usage`.
+export interface CrossShadeUsage {
+  hex: HexColor
+  normalText: CrossPair[]
+  largeText: CrossPair[]
+}
+
+export type CrossUsage = Record<string, Record<ShadeKey, CrossShadeUsage>>
+
+// Two palettes at the same step are built to the same luminance target, so
+// they are usually told apart by hue alone. `ratio` is the measured contrast
+// between the two swatches; below 3:1 they cannot carry meaning through color
+// alone (WCAG 1.4.1) and need another cue when adjacent (WCAG 1.4.11).
+export interface SameStepEntry {
+  key: ShadeKey
+  palettes: [string, string]
+  hexes: [HexColor, HexColor]
+  ratio: number
+  distinguishableByLightness: boolean
+}
+
+export interface CombinedPaletteResult {
+  theme: Theme
+  palettes: Record<string, PaletteResult>
+  cross: CrossUsage
+  sameStep: SameStepEntry[]
+}
+
+export interface ApcaCrossPair {
+  palette: string
+  key: ShadeKey
+  hex: HexColor
+  lc: number // signed
+}
+
+// Same buckets as ApcaShadeUsage, restricted to backgrounds from OTHER palettes.
+export interface ApcaCrossShadeUsage {
+  hex: HexColor
+  preferredText: ApcaCrossPair[]
+  bodyText: ApcaCrossPair[]
+  contentText: ApcaCrossPair[]
+  largeText: ApcaCrossPair[]
+  nonText: ApcaCrossPair[]
+}
+
+export type ApcaCrossUsage = Record<string, Record<ShadeKey, ApcaCrossShadeUsage>>
+
+// `lc` is the larger-magnitude Lc of the two directions (signed). Below Lc 15
+// the two swatches are not discernible by lightness even as non-text.
+export interface ApcaSameStepEntry {
+  key: ShadeKey
+  palettes: [string, string]
+  hexes: [HexColor, HexColor]
+  lc: number
+  distinguishableByLightness: boolean
+}
+
+export interface ApcaCombinedPaletteResult {
+  model: 'apca'
+  theme: Theme
+  palettes: Record<string, ApcaPaletteResult>
+  cross: ApcaCrossUsage
+  sameStep: ApcaSameStepEntry[]
+}
