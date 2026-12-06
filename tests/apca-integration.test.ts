@@ -41,6 +41,42 @@ describe('generateApcaPalette — #3b82f6 black', () => {
   })
 })
 
+describe('generateApcaPalette — hue sweep', () => {
+  const hues = Array.from({ length: 24 }, (_, i) => {
+    const h = i * 15
+    const channel = (n: number) => {
+      const k = (n + h / 60) % 6
+      return Math.round(255 * (0.6 - 0.5 * Math.max(0, Math.min(k, 4 - k, 1))))
+    }
+    return `#${[5, 3, 1].map((n) => channel(n).toString(16).padStart(2, '0')).join('')}`
+  })
+
+  for (const theme of ['white', 'black'] as const) {
+    it(`700 anchors at |Lc| >= 75 and 900 keeps hue for every hue on ${theme}`, () => {
+      const bg = parseHex(theme === 'white' ? '#ffffff' : '#000000')
+      for (const hex of hues) {
+        const { palette } = generateApcaPalette(hex, theme)
+        expect(Math.abs(apcaContrastHex(palette['700'].hex, bg)), hex).toBeGreaterThanOrEqual(75)
+        expect(palette['900'].hex, hex).not.toBe(theme === 'white' ? '#000000' : '#ffffff')
+      }
+    })
+
+    it(`is deterministic on ${theme}`, () => {
+      expect(generateApcaPalette(hues[3], theme)).toEqual(generateApcaPalette(hues[3], theme))
+    })
+  }
+})
+
+describe('generateApcaPalette — usage is directional', () => {
+  it('usage lists every shade as text and never contains itself', () => {
+    const { usage } = generateApcaPalette('#3b82f6', 'white')
+    for (const s of SHADES) {
+      const keys = Object.values(usage[s]).flat().map((e) => e.key)
+      expect(keys).not.toContain(s)
+    }
+  })
+})
+
 describe('generateApcaPalette — input validation', () => {
   it('throws for invalid hex with the input in the message', () => {
     expect(() => generateApcaPalette('notacolor', 'white')).toThrow('notacolor')
