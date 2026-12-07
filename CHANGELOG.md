@@ -6,12 +6,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [2.4.0] — 2026-12-06
+## [2.5.0] — 2026-12-07
 
 ### Added
 
 - **APCA variant (WCAG 3 draft)** — a second, parallel pipeline next to the WCAG 2 one, with its own derivation chain, thresholds and a *directional* usage map (each shade listed **as text** on a set of backgrounds, bucketed by role: `preferred-text` / `body-text` / `content-text` / `large-text` / `non-text`). Lc values are signed (negative = light text on dark background). See [APCA.md](./APCA.md).
-- **Library exports** — `generateApcaPalette`, `toApcaCSSTokens`, `validateApcaPairings`, `checkApcaContrast`, plus their types (`ApcaPaletteResult`, `ApcaLevel`, `ApcaValidationReport`, …). The public API is named `apca`, never `wcag3`.
+- **Library exports** — `generateApcaPalette`, `toApcaCSSTokens`, `validateApcaPairings`, `checkApcaContrast`, `buildApcaCompatMatrix`, plus their types (`ApcaPaletteResult`, `ApcaLevel`, `ApcaValidationReport`, …). The public API is named `apca`, never `wcag3`.
+- **RGB and HSL input for APCA** — `generateApcaPalette` and `checkApcaContrast` take the same `ColorInput` as their WCAG 2 counterparts and throw `InvalidColorError`.
 - **APCA math** in `src/math/apca.ts` (APCA-W3 0.1.9, constants `0.0.98G-4g`), implemented directly with no dependencies and pinned to the eight official `apca-w3` reference values.
 - **CLI** — `--model <wcag2|apca>` (default `wcag2`).
 - **MCP** — every tool accepts an optional `model: "wcag2" | "apca"`; new `palette://{hex}/{theme}/apca` resource; `plan-palette-usage` takes an optional `model` argument.
@@ -31,6 +32,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - APCA shade 900 targets `|Lc| ≥ 100` on the **theme background** rather than "Lc 90 on 100": with 700 at Lc 75 and 100 at Lc 60, the maximum reachable contrast on the 100 tint is ≈ Lc 91 for every hue, so the original target collapsed 900 to pure black. Rationale and simulations in [APCA.md](./APCA.md).
 - APCA levels are the simplified role-based ones. Full APCA conformance is a font-size × weight table; the library guarantees the role minimum and nothing more.
+---
+
+## [2.4.0] — 2026-11-16
+
+### Added
+
+- **RGB and HSL input** — `generatePalette` and `checkContrast` now accept `rgb(r, g, b)` / `hsl(h, s%, l%)` strings (comma or space separated) and `{ r, g, b }` (0–255) / `{ h, s, l }` (h 0–360, s/l 0–100) objects, in addition to hex. The object shapes match `ShadeEntry.rgb` / `.hsl`, so library output can be fed back in. New exported types: `ColorInput`, `RGBInput`, `HSLInput`.
+- **`InvalidColorError`** — exported class (`extends Error`) now thrown by `generatePalette` and `checkContrast` for any invalid color input. Fields: `format: 'hex' | 'rgb' | 'hsl' | 'unknown'`, `input: string` (the offending input, JSON-serialized for objects) and `message`. Also exports the `InvalidColorFormat` type. Consumers can use `instanceof InvalidColorError` instead of matching on message text.
+- The CLI and the MCP tools (`generate_palette`, `validate_pairings`, `generate_css_tokens`, `check_contrast`) accept `rgb()` / `hsl()` strings too.
+
+### Changed
+
+- The MCP session gate now keys on the normalized hex, so `validate_pairings` with `"#1F7A54"` unlocks `generate_css_tokens` for `"rgb(31, 122, 84)"` (and for `"1f7a54"`, which previously didn't match `"#1f7a54"`).
+
+### Notes
+
+- Backwards compatible: every previously valid hex input behaves identically, return types are unchanged, and `InvalidColorError` is still an `Error`, so existing `catch` blocks keep working. `parseColor` stays internal.
+- Error messages keep their `Invalid hex color: <input>` prefix, but now append an `Accepts …` hint listing the valid formats. Code that matches on the full message text should match the prefix (or use `instanceof InvalidColorError`).
+- Out-of-range rgb/hsl values throw `Invalid rgb color: …` / `Invalid hsl color: …`; they are never clamped.
+- Hex strings are now trimmed (`" #FFF "` is valid), consistent with `rgb()` / `hsl()` strings.
+- Color strings longer than 64 characters are rejected up front with `InvalidColorError`, and the `rgb()` / `hsl()` separator pattern is unambiguous, so hostile input cannot trigger catastrophic regex backtracking.
+- Unserializable inputs (circular objects, `BigInt` channels) throw `InvalidColorError` like any other invalid color, never a raw `TypeError`.
+- The `palette://{hex}/{theme}` resource is still hex-only.
 
 ---
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateApcaPalette } from '../../src/index.js'
-import { checkApcaContrast, validateApcaPairings } from '../../src/output/apca-validation.js'
+import { validateApcaPairings } from '../../src/output/apca-validation.js'
+import { checkApcaContrast } from '../../src/index.js'
 import type { ApcaPaletteResult } from '../../src/types.js'
 
 describe('validateApcaPairings', () => {

@@ -1,6 +1,5 @@
-import type { ApcaLevel, ApcaPaletteResult, ApcaPolarity, ShadeKey } from '../types.js'
+import type { ApcaLevel, ApcaPaletteResult, ApcaPolarity, HexColor, ShadeKey } from '../types.js'
 import { buildApcaCompatMatrix } from './apca-tokens.js'
-import { parseHex } from '../math/color.js'
 import { apcaContrastHex, polarityOf } from '../math/apca.js'
 import { classifyLc, isTextLevel } from '../algorithm/apca/thresholds.js'
 
@@ -105,11 +104,9 @@ export interface ApcaContrastCheckResult {
   message: string
 }
 
-// Standalone APCA check between two arbitrary hex colors. Directional: the
-// first argument is the TEXT, the second the BACKGROUND.
-export function checkApcaContrast(foregroundHex: string, backgroundHex: string): ApcaContrastCheckResult {
-  const foreground = parseHex(foregroundHex)
-  const background = parseHex(backgroundHex)
+// Standalone APCA check between two arbitrary colors. Directional: the first
+// argument is the TEXT, the second the BACKGROUND.
+export function describeApcaContrast(foreground: HexColor, background: HexColor): ApcaContrastCheckResult {
   const lc = apcaContrastHex(foreground, background)
   const level = classifyLc(lc)
 

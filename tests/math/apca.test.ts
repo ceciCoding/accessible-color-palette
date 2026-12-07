@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { apcaContrast, apcaContrastHex, apcaLuminance, polarityOf, softClampBlack } from '../../src/math/apca.js'
-import { hexToRGB, parseHex } from '../../src/math/color.js'
+import { hexToRGB } from '../../src/math/color.js'
+import { parseHex } from '../../src/input/parse.js'
 
 // Official test values published with apca-w3 0.1.9 (0.0.98G-4g). Format: text on background.
 const officialCases: Array<[string, string, number]> = [

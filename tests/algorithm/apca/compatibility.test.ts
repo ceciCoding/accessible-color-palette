@@ -3,7 +3,7 @@ import { buildApcaMatrix } from '../../../src/algorithm/apca/compatibility.js'
 import { buildApcaPalette } from '../../../src/algorithm/apca/palette.js'
 import { classifyLc, isTextLevel } from '../../../src/algorithm/apca/thresholds.js'
 import { apcaContrastHex } from '../../../src/math/apca.js'
-import { parseHex } from '../../../src/math/color.js'
+import { parseHex } from '../../../src/input/parse.js'
 
 const KEYS = ['theme', '100', '300', '600', '700', '800', '900'] as const
 

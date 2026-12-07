@@ -1,4 +1,4 @@
-import { parseHex } from '../math/color.js'
+import { parseHex } from '../input/parse.js'
 import { contrastRatioHex } from '../math/contrast.js'
 import { darkenToRatio, lightenToRatio, retreatLightness } from './primitives.js'
 import { toShadeEntry } from './shade-entry.js'

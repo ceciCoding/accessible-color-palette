@@ -10,11 +10,18 @@ import {
   ListPromptsRequestSchema,
   GetPromptRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
-import { generateApcaPalette, generatePalette, toApcaCSSTokens, toCSSTokens } from '../index.js'
-import { buildCompatMatrix } from '../output/tokens.js'
-import { buildApcaCompatMatrix } from '../output/apca-tokens.js'
-import { validatePairings, checkContrast } from '../output/validation.js'
-import { validateApcaPairings, checkApcaContrast } from '../output/apca-validation.js'
+import {
+  generatePalette,
+  toCSSTokens,
+  validatePairings,
+  checkContrast,
+  buildCompatMatrix,
+  generateApcaPalette,
+  toApcaCSSTokens,
+  validateApcaPairings,
+  checkApcaContrast,
+  buildApcaCompatMatrix,
+} from '../index.js'
 import { createRequire } from 'node:module'
 import type { ContrastModel, Theme } from '../types.js'
 import { SessionGate } from './session-gate.js'
@@ -46,6 +53,29 @@ function parseHexTheme(args: Record<string, unknown>): { hex: string; theme: The
     throw new Error('Invalid arguments: hex must be string, theme must be "white" or "black"')
   }
   return { hex, theme }
+}
+
+function validateFor(
+  hex: string,
+  theme: Theme,
+  model: ContrastModel,
+  pairings: Array<{ foreground: string; background: string }>,
+) {
+  if (model === 'apca') {
+    const result = generateApcaPalette(hex, theme)
+    return { sourceColor: result.sourceColor, report: validateApcaPairings(result, pairings) }
+  }
+  const result = generatePalette(hex, theme)
+  return { sourceColor: result.sourceColor, report: validatePairings(result, pairings) }
+}
+
+function renderTokens(hex: string, theme: Theme, model: ContrastModel, prefix: string | undefined) {
+  if (model === 'apca') {
+    const result = generateApcaPalette(hex, theme)
+    return { sourceColor: result.sourceColor, tokens: toApcaCSSTokens(result, prefix) }
+  }
+  const result = generatePalette(hex, theme)
+  return { sourceColor: result.sourceColor, tokens: toCSSTokens(result, prefix) }
 }
 
 const MODEL_PROPERTY = {
@@ -254,7 +284,8 @@ server.setRequestHandler(ListToolsRequestSchema, () => ({
         properties: {
           hex: {
             type: 'string',
-            description: 'A valid hex color, e.g. "#1F7A54" or "1F7A54"',
+            description:
+              'A valid color: hex ("#1F7A54", "1F7A54", "#1a5"), rgb string ("rgb(31, 122, 84)") or hsl string ("hsl(155, 59%, 30%)")',
           },
           theme: {
             type: 'string',
@@ -293,7 +324,7 @@ or white/black.`,
         properties: {
           hex: {
             type: 'string',
-            description: 'Source hex color',
+            description: 'Source color: hex, "rgb(r, g, b)" or "hsl(h, s%, l%)"',
           },
           theme: {
             type: 'string',
@@ -361,7 +392,7 @@ dark or light enough.`,
         properties: {
           hex: {
             type: 'string',
-            description: 'A valid hex color',
+            description: 'A valid color: hex, "rgb(r, g, b)" or "hsl(h, s%, l%)"',
           },
           theme: {
             type: 'string',
@@ -399,11 +430,11 @@ Examples (wcag2):
         properties: {
           foreground: {
             type: 'string',
-            description: 'Text/foreground hex color, e.g. "#FF5733" or "FF5733"',
+            description: 'Text/foreground color: hex ("#FF5733"), "rgb(r, g, b)" or "hsl(h, s%, l%)"',
           },
           background: {
             type: 'string',
-            description: 'Background hex color the foreground will sit on',
+            description: 'Background color (hex, rgb() or hsl() string) the foreground will sit on',
           },
           model: MODEL_PROPERTY,
         },
@@ -445,13 +476,10 @@ server.setRequestHandler(CallToolRequestSchema, (request) => {
       background: String(p['background'] ?? ''),
     }))
 
-    const report =
-      model === 'apca'
-        ? validateApcaPairings(generateApcaPalette(hex, theme), normalized)
-        : validatePairings(generatePalette(hex, theme), normalized)
+    const { sourceColor, report } = validateFor(hex, theme, model, normalized)
 
     if (report.allPass) {
-      sessionGate.markValidated(hex, theme, model)
+      sessionGate.markValidated(sourceColor, theme, model)
     }
 
     const response = {
@@ -474,7 +502,7 @@ server.setRequestHandler(CallToolRequestSchema, (request) => {
     const model = parseModel(args['model'])
 
     if (typeof foreground !== 'string' || typeof background !== 'string') {
-      throw new Error('Invalid arguments: foreground and background must be hex color strings')
+      throw new Error('Invalid arguments: foreground and background must be color strings (hex, rgb() or hsl())')
     }
 
     const result =
@@ -491,18 +519,18 @@ server.setRequestHandler(CallToolRequestSchema, (request) => {
     const prefix = args['prefix']
     const modelArg = model === 'apca' ? `, model: "apca"` : ''
 
-    if (!sessionGate.isValidated(hex, theme, model)) {
+    // Parse first so the gate keys on the normalized hex: "rgb(31,122,84)" and
+    // "#1F7A54" are the same color and must share one validation.
+    const cssPrefix = typeof prefix === 'string' ? prefix : undefined
+    const { sourceColor, tokens } = renderTokens(hex, theme, model, cssPrefix)
+
+    if (!sessionGate.isValidated(sourceColor, theme, model)) {
       throw new Error(
         `BLOCKED: generate_css_tokens requires validate_pairings to pass first for hex="${hex}" theme="${theme}" model="${model}". ` +
           `Call validate_pairings({ hex: "${hex}", theme: "${theme}"${modelArg}, pairings: [...] }) and get proceed: true before retrying.`,
       )
     }
 
-    const cssPrefix = typeof prefix === 'string' ? prefix : undefined
-    const tokens =
-      model === 'apca'
-        ? toApcaCSSTokens(generateApcaPalette(hex, theme), cssPrefix)
-        : toCSSTokens(generatePalette(hex, theme), cssPrefix)
 
     const copyWarning = [
       '⚠️ COPY THE BLOCK BELOW VERBATIM, COMMENTS INCLUDED. Do not "clean up", reformat,',

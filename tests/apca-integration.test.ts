@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { generateApcaPalette, toApcaCSSTokens } from '../src/index.js'
+import {
+  buildApcaCompatMatrix,
+  checkApcaContrast,
+  generateApcaPalette,
+  InvalidColorError,
+  toApcaCSSTokens,
+} from '../src/index.js'
 import { apcaContrastHex } from '../src/math/apca.js'
-import { parseHex } from '../src/math/color.js'
+import { parseHex } from '../src/input/parse.js'
 
 const SHADES = ['100', '300', '600', '700', '800', '900'] as const
 
@@ -84,6 +90,30 @@ describe('generateApcaPalette — input validation', () => {
 
   it('accepts 3-char hex without #', () => {
     expect(generateApcaPalette('38f', 'white').sourceColor).toBe('#3388ff')
+  })
+})
+
+describe('APCA — rgb / hsl input', () => {
+  const fromHex = generateApcaPalette('#1f7a54', 'white')
+
+  it('rgb string and object give the same palette as hex', () => {
+    expect(generateApcaPalette('rgb(31, 122, 84)', 'white')).toEqual(fromHex)
+    expect(generateApcaPalette({ r: 31, g: 122, b: 84 }, 'white')).toEqual(fromHex)
+  })
+
+  it('checkApcaContrast accepts hsl and rgb', () => {
+    expect(checkApcaContrast('hsl(0, 0%, 0%)', { r: 255, g: 255, b: 255 })).toEqual(
+      checkApcaContrast('#000000', '#ffffff'),
+    )
+  })
+
+  it('throws InvalidColorError for out-of-range input', () => {
+    expect(() => generateApcaPalette('rgb(300, 0, 0)', 'white')).toThrow(InvalidColorError)
+    expect(() => checkApcaContrast('#000', 'nope')).toThrow(InvalidColorError)
+  })
+
+  it('exposes the compatibility matrix through the public API', () => {
+    expect(Object.keys(buildApcaCompatMatrix(fromHex))).toEqual([...SHADES])
   })
 })
 

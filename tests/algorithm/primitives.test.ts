@@ -6,7 +6,8 @@ import {
   walkLightness,
 } from '../../src/algorithm/primitives.js'
 import { contrastRatioHex } from '../../src/math/contrast.js'
-import { hexToHSL, parseHex } from '../../src/math/color.js'
+import { hexToHSL } from '../../src/math/color.js'
+import { parseHex } from '../../src/input/parse.js'
 
 const anchor = parseHex('#1f7a54')
 const white = parseHex('#ffffff')

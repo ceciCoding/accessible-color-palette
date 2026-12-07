@@ -17,7 +17,8 @@ import {
   LC_TARGET_900,
 } from '../../../src/algorithm/apca/thresholds.js'
 import { apcaContrastHex } from '../../../src/math/apca.js'
-import { hexToHSL, parseHex } from '../../../src/math/color.js'
+import { hexToHSL } from '../../../src/math/color.js'
+import { parseHex } from '../../../src/input/parse.js'
 
 const WHITE = parseHex('#ffffff')
 const BLACK = parseHex('#000000')
