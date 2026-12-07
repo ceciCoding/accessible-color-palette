@@ -6,6 +6,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- `prepublishOnly` now deletes `dist/` before building, so output left over from other branches can't end up in the published package.
+
+### Docs
+
+- The MCP client config in [MCP.md](./MCP.md) uses `@latest`, with a note on pinning a version.
+
+---
+
 ## [2.5.0] — 2026-12-07
 
 ### Added

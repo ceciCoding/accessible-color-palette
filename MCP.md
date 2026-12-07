@@ -7,11 +7,14 @@ Add it to your MCP client config (Claude Desktop, Cursor, etc.) — no installat
   "mcpServers": {
     "accessible-color-palette": {
       "command": "npx",
-      "args": ["-y", "--package=accessible-color-palette", "accessible-color-palette-mcp"]
+      "args": ["-y", "--package=accessible-color-palette@latest", "accessible-color-palette-mcp"]
     }
   }
 }
 ```
+
+`@latest` makes `npx` resolve the newest published version when the server starts. If you prefer
+updates to be deliberate, pin a version instead, e.g. `--package=accessible-color-palette@2.5.0`.
 
 Or install globally and point to the binary:
 
