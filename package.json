@@ -1,6 +1,6 @@
 {
   "name": "accessible-color-palette",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Generate WCAG 2.2 AA monochromatic palettes from a single hex color. Ships as a TypeScript library and as an MCP server for AI assistants.",
   "type": "module",
   "main": "./dist/index.js",
@@ -19,6 +19,7 @@
     "!dist/**/*.map",
     "README.md",
     "MCP.md",
+    "APCA.md",
     "LICENSE"
   ],
   "scripts": {

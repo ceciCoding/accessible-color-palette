@@ -6,6 +6,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.5.0] — 2026-12-07
+
+### Added
+
+- **APCA variant (WCAG 3 draft)** — a second, parallel pipeline next to the WCAG 2 one, with its own derivation chain, thresholds and a *directional* usage map (each shade listed **as text** on a set of backgrounds, bucketed by role: `preferred-text` / `body-text` / `content-text` / `large-text` / `non-text`). Lc values are signed (negative = light text on dark background). See [APCA.md](./APCA.md).
+- **Library exports** — `generateApcaPalette`, `toApcaCSSTokens`, `validateApcaPairings`, `checkApcaContrast`, `buildApcaCompatMatrix`, plus their types (`ApcaPaletteResult`, `ApcaLevel`, `ApcaValidationReport`, …). The public API is named `apca`, never `wcag3`.
+- **RGB and HSL input for APCA** — `generateApcaPalette` and `checkApcaContrast` take the same `ColorInput` as their WCAG 2 counterparts and throw `InvalidColorError`.
+- **APCA math** in `src/math/apca.ts` (APCA-W3 0.1.9, constants `0.0.98G-4g`), implemented directly with no dependencies and pinned to the eight official `apca-w3` reference values.
+- **CLI** — `--model <wcag2|apca>` (default `wcag2`).
+- **MCP** — every tool accepts an optional `model: "wcag2" | "apca"`; new `palette://{hex}/{theme}/apca` resource; `plan-palette-usage` takes an optional `model` argument.
+- Package now ships [APCA.md](./APCA.md).
+
+### Changed
+
+- The `generate_css_tokens` session gate is now keyed on **hex + theme + model**: a WCAG 2 validation no longer unlocks APCA tokens, or the other way round. WCAG 2 behaviour is unchanged (`model` defaults to `wcag2`).
+- The lightness walker is now metric-agnostic: `walkLightness` / `retreatLightness` take a `measure` callback, and `stepTowardRatio` is a thin wrapper that injects the WCAG 2 ratio. WCAG 2 `find700` now uses `retreatLightness`. Internal refactor — WCAG 2 palettes are unchanged.
+- `toShadeEntry` extracted to `src/algorithm/shade-entry.ts` and shared by both pipelines.
+
+### Fixed
+
+- The MCP server now reads its version from `package.json` instead of a hardcoded string that had drifted three releases behind.
+
+### Notes
+
+- APCA shade 900 targets `|Lc| ≥ 100` on the **theme background** rather than "Lc 90 on 100": with 700 at Lc 75 and 100 at Lc 60, the maximum reachable contrast on the 100 tint is ≈ Lc 91 for every hue, so the original target collapsed 900 to pure black. Rationale and simulations in [APCA.md](./APCA.md).
+- APCA levels are the simplified role-based ones. Full APCA conformance is a font-size × weight table; the library guarantees the role minimum and nothing more.
+---
+
 ## [2.4.0] — 2026-11-16
 
 ### Added
